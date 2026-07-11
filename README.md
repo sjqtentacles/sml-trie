@@ -126,6 +126,39 @@ make all-tests  # both
 `keys`/`values`/`fromList`, the prefix queries, `fold`/`mapValues`/`filter`,
 left-biased `union`, and `root`/`rootWith` determinism.
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+builds a trie from a small key/value set and exercises lookup, prefix
+queries, traversal, and persistent delete/union (output is byte-identical
+under MLton and Poly/ML):
+
+```
+=== sml-trie demo ===
+
+size            = 5
+root digest     = 736719DE
+
+-- lookup --
+  lookup apple = fruit
+  lookup app = shortened
+  lookup grape = <absent>
+
+-- prefix queries --
+  hasPrefix "app"   = true
+  withPrefix "app"  = [app=shortened,apple=fruit,apply=verb]
+  longestPrefixMatch "applying" = apply=verb
+
+-- whole-trie traversal (lexicographic) --
+  keys   = [app,apple,apply,banana,band]
+  values = [shortened,fruit,verb,fruit,music]
+
+-- persistent update: delete + union --
+  after delete "app": member "app" = false, original still has it = true
+  union keys = [app,apple,apply,banana,band,cherry]
+  union "apple" (left-biased) = fruit
+```
+
 ## License
 
 MIT
