@@ -128,6 +128,105 @@ struct
         Harness.checkBool "rootWith identity differs by content"
           (true, MPT.rootWith (fn s => s) t1
                  <> MPT.rootWith (fn s => s) (MPT.insert t1 "c" "3"))
+      end;
+
+      Harness.section "properties (sml-check)";
+      let
+        (* small alphabet + short lengths so keys/prefixes actually overlap,
+           keeping test cases small and fast. *)
+        val genString = Check.resize 6 (Check.stringOf (Check.charRange (#"a", #"d")))
+        val genKV = Check.tuple2 (genString, genString)
+        val genList = Check.resize 15 (Check.listOf genKV)
+
+        fun quote s = "\"" ^ s ^ "\""
+        fun showPair (k, v) = "(" ^ quote k ^ "," ^ quote v ^ ")"
+        fun showPairList xs = "[" ^ String.concatWith "," (List.map showPair xs) ^ "]"
+        fun showStrList xs = "[" ^ String.concatWith "," (List.map quote xs) ^ "]"
+
+        fun dedupStr ks =
+          List.foldr
+            (fn (k, acc) => if List.exists (fn k' => k' = k) acc then acc else k :: acc)
+            [] ks
+
+        (* insert-then-lookup round trips. *)
+        val () =
+          Harness.check "prop: insert-then-lookup returns the inserted value"
+            (case Check.quickCheck
+                    (Check.forAll
+                       (Check.tuple3 (genList, genString, genString))
+                       (fn (xs, k, v) => showPairList xs ^ " k=" ^ quote k ^ " v=" ^ quote v)
+                       (fn (xs, k, v) =>
+                          let val t = MPT.fromList xs
+                              val t' = MPT.insert t k v
+                          in MPT.lookup t' k = SOME v end)) of
+                 Check.Passed _ => true
+               | Check.Failed _ => false)
+
+        (* withPrefix agrees with a naive linear scan over the trie's own
+           key set using String.isPrefix. *)
+        val () =
+          Harness.check "prop: withPrefix matches a naive linear-scan reference"
+            (case Check.quickCheck
+                    (Check.forAll
+                       (Check.tuple2 (genList, genString))
+                       (fn (xs, p) => showPairList xs ^ " prefix=" ^ quote p)
+                       (fn (xs, p) =>
+                          let
+                            val t = MPT.fromList xs
+                            val allKeys = MPT.keys t
+                            val naive = List.filter (fn k => String.isPrefix p k) allKeys
+                            val actual = List.map #1 (MPT.withPrefix t p)
+                          in naive = actual end)) of
+                 Check.Passed _ => true
+               | Check.Failed _ => false)
+
+        (* deleting an inserted key removes it and only it. *)
+        val () =
+          Harness.check "prop: delete removes exactly the deleted key"
+            (case Check.quickCheck
+                    (Check.forAll
+                       (Check.tuple3 (genList, genString, genString))
+                       (fn (xs, k, v) => showPairList xs ^ " k=" ^ quote k ^ " v=" ^ quote v)
+                       (fn (xs, k, v) =>
+                          let
+                            val t = MPT.fromList xs
+                            val t1 = MPT.insert t k v
+                            val t2 = MPT.delete t1 k
+                            val othersUnchanged =
+                              List.all
+                                (fn (k2, _) => k2 = k orelse MPT.lookup t2 k2 = MPT.lookup t1 k2)
+                                (MPT.toList t1)
+                          in MPT.lookup t2 k = NONE andalso othersUnchanged end)) of
+                 Check.Passed _ => true
+               | Check.Failed _ => false)
+
+        (* inserting a set of distinct keys yields a trie of exactly that
+           size. *)
+        val () =
+          Harness.check "prop: size after inserting N distinct keys = N"
+            (case Check.quickCheck
+                    (Check.forAll genList showPairList
+                       (fn xs =>
+                          let val distinct = dedupStr (List.map #1 xs)
+                              val t = MPT.fromList (List.map (fn k => (k, k)) distinct)
+                          in MPT.size t = List.length distinct end)) of
+                 Check.Passed _ => true
+               | Check.Failed _ => false)
+
+        (* hasPrefix agrees exactly with "withPrefix is nonempty". *)
+        val () =
+          Harness.check "prop: hasPrefix agrees with withPrefix nonemptiness"
+            (case Check.quickCheck
+                    (Check.forAll
+                       (Check.tuple2 (genList, genString))
+                       (fn (xs, p) => showPairList xs ^ " prefix=" ^ quote p)
+                       (fn (xs, p) =>
+                          let val t = MPT.fromList xs
+                          in MPT.hasPrefix t p = (not (null (MPT.withPrefix t p))) end)) of
+                 Check.Passed _ => true
+               | Check.Failed _ => false)
+      in
+        ()
       end
     end
 end
