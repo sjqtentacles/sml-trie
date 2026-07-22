@@ -1,5 +1,7 @@
 # sml-trie
 
+[![CI](https://github.com/sjqtentacles/sml-trie/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-trie/actions/workflows/ci.yml)
+
 A purely functional **Merkle-Patricia Trie** (radix trie keyed by bytes, with a
 hash-based root digest) for string-to-string key/value storage in pure Standard
 ML. Every operation is persistent: `insert`/`delete`/`mapValues`/... return a
