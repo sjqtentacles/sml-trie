@@ -2,15 +2,19 @@
 
 [![CI](https://github.com/sjqtentacles/sml-trie/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-trie/actions/workflows/ci.yml)
 
-A purely functional **Merkle-Patricia Trie** (radix trie keyed by bytes, with a
-hash-based root digest) for string-to-string key/value storage in pure Standard
-ML. Every operation is persistent: `insert`/`delete`/`mapValues`/... return a
-new trie and never mutate their argument.
+A purely functional **trie** keyed by bytes, with a hash-based root digest, for
+string-to-string key/value storage in pure Standard ML. Every operation is
+persistent: `insert`/`delete`/`mapValues`/... return a new trie and never mutate
+their argument.
 
 It is a genuine per-character trie — each edge is labelled by one byte — so it
 supports fast prefix queries (autocomplete, longest-prefix routing) alongside
 the usual map operations, plus a deterministic `root` digest that summarizes
-the whole structure for cheap equality and tamper-evidence.
+the whole structure. `root` itself is only a 32-bit checksum; for
+tamper-evidence, pass a cryptographic hash to `rootWith`.
+
+Despite the structure's name, `MPT` is not a Merkle-Patricia trie in the
+Ethereum sense: paths are not compressed and nodes are not hashed individually.
 
 No dependencies, no FFI, no clock, no randomness: identical results under
 **MLton** and **Poly/ML**.
@@ -88,7 +92,7 @@ val joined  = MPT.fold (fn (k,v,acc) => acc ^ k ^ "=" ^ v ^ ";") "" t
 val merged = MPT.union t (MPT.fromList [("hello","other"),("hey","hi")])
 val SOME "world" = MPT.lookup merged "hello"   (* kept from t *)
 
-(* Deterministic root digest — insertion-order independent, changes on edit *)
+(* Deterministic root digest — insertion-order independent *)
 val true = MPT.root (MPT.fromList [("a","1"),("b","2")])
          = MPT.root (MPT.fromList [("b","2"),("a","1")])
 val custom = MPT.rootWith (fn s => Int.toString (String.size s)) t
@@ -101,10 +105,12 @@ next byte. `insert`/`lookup`/`delete` walk one byte of the key per level;
 because children are kept in byte order, `toList`/`keys`/`values` come out in
 lexicographic order for free, and a prefix query just descends to the node for
 the prefix and enumerates the subtree below it. `root` serializes the structure
-(value markers + child bytes) and hashes the serialization with a built-in
-DJB-style 32-bit hash; `rootWith` lets you supply your own (e.g. a real
-cryptographic hash). The digest is a pure function of the set of bindings, so
-it is insertion-order independent and changes whenever any binding changes.
+(length-prefixed values + child bytes) and hashes the serialization with a
+built-in 32-bit multiply-by-31 hash, printed as 8 hex digits; `rootWith` lets
+you supply your own (e.g. a real cryptographic hash). The digest is a pure
+function of the set of bindings, so it is insertion-order independent. Different
+bindings always serialize differently, but the built-in hash collides easily
+(values `"Aa"` and `"BB"` under one key give the same `root`).
 
 ## Scope and limitations
 
@@ -113,8 +119,8 @@ it is insertion-order independent and changes whenever any binding changes.
   sparse keys allocate one node per character. A radix/compressed layout would
   shrink memory but change the serialized form and therefore every `root`
   digest, so it is intentionally left as future work.
-- `root` uses a non-cryptographic hash by default; pass a cryptographic hash to
-  `rootWith` if you need collision resistance.
+- `root` is a checksum, not a commitment; pass a cryptographic hash to
+  `rootWith` if you need collision resistance or tamper-evidence.
 
 ## Testing
 
@@ -124,7 +130,7 @@ make test-poly  # Poly/ML
 make all-tests  # both
 ```
 
-42 deterministic checks cover insert/lookup/delete, `size`/`isEmpty`/`member`,
+60 deterministic checks cover insert/lookup/delete, `size`/`isEmpty`/`member`,
 `keys`/`values`/`fromList`, the prefix queries, `fold`/`mapValues`/`filter`,
 left-biased `union`, and `root`/`rootWith` determinism.
 
@@ -139,7 +145,7 @@ under MLton and Poly/ML):
 === sml-trie demo ===
 
 size            = 5
-root digest     = 736719DE
+root digest     = E60176F0
 
 -- lookup --
   lookup apple = fruit

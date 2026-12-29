@@ -1,16 +1,21 @@
 signature MPT =
 sig
-  (* A minimal Merkle-Patricia Trie (purely functional radix trie with
-     a hash-based root digest). Keys and values are strings. *)
+  (* A purely functional trie, one byte per edge, with a hash-based root
+     digest. Keys and values are strings. It is not a Merkle-Patricia trie in
+     the Ethereum sense: paths are not compressed and nodes are not hashed. *)
   type t
 
   val empty  : unit -> t
   val insert : t -> string -> string -> t
   val lookup : t -> string -> string option
   val delete : t -> string -> t
-  val root   : t -> string   (* hash digest of serialized root *)
+  (* 32-bit checksum of the serialized trie, as 8 uppercase hex digits. Equal
+     bindings give equal roots, but the hash (h = 31 h + byte) is trivial to
+     collide: it does not make a trie tamper-evident. *)
+  val root   : t -> string
   (* Like `root` but with a caller-supplied hash function over the serialized
-     form (the built-in `root` uses an internal FNV/DJB-style hash). *)
+     form. Tries with different bindings have different serialized forms, so
+     the result is as collision-resistant as the hash. *)
   val rootWith : (string -> string) -> t -> string
 
   (* Membership / cardinality. *)

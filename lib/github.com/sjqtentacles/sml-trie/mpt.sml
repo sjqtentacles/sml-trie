@@ -18,13 +18,16 @@ struct
                                    Word32.fromInt (Char.ord (String.sub (s, i)))))
       val h = go 0 0w5381
     in
-      Word32.toString h
+      StringCvt.padLeft #"0" 8 (Word32.toString h)
     end
 
+  (* Injective: a value is preceded by its length, so its bytes cannot be read
+     as structure. *)
   fun serialize Empty = "E"
     | serialize (Node {value, children}) =
         let
-          val vStr = case value of NONE => "N" | SOME v => "V:" ^ v
+          val vStr = case value of NONE => "N" | SOME v =>
+            "V" ^ Int.toString (String.size v) ^ ":" ^ v
           val cStr = String.concat
             (List.map (fn (c, t) => String.str c ^ "(" ^ serialize t ^ ")") children)
         in
@@ -128,7 +131,10 @@ struct
                 end
           end
     in
-      del trie0 0
+      (* Children are pruned by their parent; the root has none. *)
+      case del trie0 0 of
+        Node {value = NONE, children = []} => Empty
+      | t => t
     end
 
   fun toList trie0 =

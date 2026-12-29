@@ -130,6 +130,43 @@ struct
                  <> MPT.rootWith (fn s => s) (MPT.insert t1 "c" "3"))
       end;
 
+      Harness.section "MPT serialized form";
+      let
+        fun dump kvs = MPT.rootWith (fn s => s) (MPT.fromList kvs)
+      in
+        Harness.checkString "dump of an empty trie" ("E", dump []);
+        Harness.checkString "dump carries value lengths"
+          ("[V1:Xa([V0:])]", dump [("","X"),("a","")]);
+        Harness.checkBool "value that looks like a child node"
+          (false, dump [("","Xa([V:1])")] = dump [("","X"),("a","1")]);
+        Harness.checkBool "value that looks like a length-prefixed child node"
+          (false, dump [("","Xa([V1:1])")] = dump [("","X"),("a","1")]);
+        Harness.checkBool "value that looks like a length"
+          (false, dump [("","1:X")] = dump [("","X")])
+      end;
+
+      Harness.section "MPT delete back to empty";
+      let
+        val e = MPT.root t0
+        fun insDel k = MPT.root (MPT.delete (MPT.insert t0 k "1") k)
+        val ab = MPT.fromList [("a","1"),("abc","2")]
+      in
+        Harness.checkString "insert then delete \"a\"" (e, insDel "a");
+        Harness.checkString "insert then delete \"abc\"" (e, insDel "abc");
+        Harness.checkString "insert then delete the empty key" (e, insDel "");
+        Harness.checkString "delete from an empty trie" (e, MPT.root (MPT.delete t0 "a"));
+        Harness.checkString "delete both keys, short first"
+          (e, MPT.root (MPT.delete (MPT.delete ab "a") "abc"));
+        Harness.checkString "deleting one key leaves the other's root"
+          (MPT.root (MPT.fromList [("a","1")]), MPT.root (MPT.delete ab "abc"));
+        Harness.checkString "deleting the empty key keeps the rest"
+          (MPT.root ab, MPT.root (MPT.delete (MPT.insert ab "" "v") ""))
+      end;
+
+      Harness.section "MPT root format";
+      (* 31 * 5381 + ord "E" = 0x28BE0 *)
+      Harness.checkString "root is padded to 8 digits" ("00028BE0", MPT.root t0);
+
       Harness.section "properties (sml-check)";
       let
         (* small alphabet + short lengths so keys/prefixes actually overlap,
