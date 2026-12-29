@@ -135,14 +135,22 @@ struct
         fun dump kvs = MPT.rootWith (fn s => s) (MPT.fromList kvs)
       in
         Harness.checkString "dump of an empty trie" ("E", dump []);
-        Harness.checkString "dump carries value lengths"
-          ("[V1:Xa([V0:])]", dump [("","X"),("a","")]);
+        Harness.checkString "dump of plain values"
+          ("[V:Xa([V:])]", dump [("","X"),("a","")]);
+        Harness.checkString "dump carries the length of a value with a bracket"
+          ("[Na([V2:x]])b([V1:[])]", dump [("a","x]"),("b","[")]);
+        Harness.checkString "parentheses need no length"
+          ("[V:f(x)]", dump [("","f(x)")]);
+        Harness.checkBool "value that looks like a sibling node"
+          (false, dump [("a","1])b([V:2")] = dump [("a","1"),("b","2")]);
+        Harness.checkBool "value that closes its parent"
+          (false, dump [("a","1"),("b","2])")] = dump [("a","1])"),("ab","2")]);
         Harness.checkBool "value that looks like a child node"
           (false, dump [("","Xa([V:1])")] = dump [("","X"),("a","1")]);
         Harness.checkBool "value that looks like a length-prefixed child node"
           (false, dump [("","Xa([V1:1])")] = dump [("","X"),("a","1")]);
         Harness.checkBool "value that looks like a length"
-          (false, dump [("","1:X")] = dump [("","X")])
+          (false, dump [("","1:[")] = dump [("","[")])
       end;
 
       Harness.section "MPT delete back to empty";
@@ -163,9 +171,12 @@ struct
           (MPT.root ab, MPT.root (MPT.delete (MPT.insert ab "" "v") ""))
       end;
 
-      Harness.section "MPT root format";
+      Harness.section "MPT stored digests stay valid";
       (* 31 * 5381 + ord "E" = 0x28BE0 *)
-      Harness.checkString "root is padded to 8 digits" ("00028BE0", MPT.root t0);
+      Harness.checkString "root of the empty trie" ("28BE0", MPT.root t0);
+      (* Computed with the first release. *)
+      Harness.checkString "root of plain bindings" ("63B03E10",
+        MPT.root (MPT.fromList [("","v"),("a","f(x)"),("abc","2"),("b[","")]));
 
       Harness.section "properties (sml-check)";
       let

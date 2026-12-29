@@ -18,16 +18,22 @@ struct
                                    Word32.fromInt (Char.ord (String.sub (s, i)))))
       val h = go 0 0w5381
     in
-      StringCvt.padLeft #"0" 8 (Word32.toString h)
+      Word32.toString h
     end
 
-  (* Injective: a value is preceded by its length, so its bytes cannot be read
-     as structure. *)
+  (* Injective: a value holding a square bracket, which could be read as child
+     nodes, is preceded by its length. Any other value ends at the next bracket:
+     "](" means a child on edge "]" follows, "[(" one on edge "[", another "["
+     one whose edge byte is two places back, and a plain "]" that none does. *)
+  fun valueString v =
+    if CharVector.exists (fn c => c = #"[" orelse c = #"]") v
+    then "V" ^ Int.toString (String.size v) ^ ":" ^ v
+    else "V:" ^ v
+
   fun serialize Empty = "E"
     | serialize (Node {value, children}) =
         let
-          val vStr = case value of NONE => "N" | SOME v =>
-            "V" ^ Int.toString (String.size v) ^ ":" ^ v
+          val vStr = case value of NONE => "N" | SOME v => valueString v
           val cStr = String.concat
             (List.map (fn (c, t) => String.str c ^ "(" ^ serialize t ^ ")") children)
         in

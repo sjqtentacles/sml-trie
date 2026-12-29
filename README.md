@@ -105,9 +105,9 @@ next byte. `insert`/`lookup`/`delete` walk one byte of the key per level;
 because children are kept in byte order, `toList`/`keys`/`values` come out in
 lexicographic order for free, and a prefix query just descends to the node for
 the prefix and enumerates the subtree below it. `root` serializes the structure
-(length-prefixed values + child bytes) and hashes the serialization with a
-built-in 32-bit multiply-by-31 hash, printed as 8 hex digits; `rootWith` lets
-you supply your own (e.g. a real cryptographic hash). The digest is a pure
+(values + child bytes, with a length before any value that contains `[` or `]`)
+and hashes the serialization with a built-in 32-bit multiply-by-31 hash, printed
+in hex without leading zeros; `rootWith` lets you supply your own (e.g. a real cryptographic hash). The digest is a pure
 function of the set of bindings, so it is insertion-order independent. Different
 bindings always serialize differently, but the built-in hash collides easily
 (values `"Aa"` and `"BB"` under one key give the same `root`).
@@ -130,7 +130,7 @@ make test-poly  # Poly/ML
 make all-tests  # both
 ```
 
-60 deterministic checks cover insert/lookup/delete, `size`/`isEmpty`/`member`,
+65 deterministic checks cover insert/lookup/delete, `size`/`isEmpty`/`member`,
 `keys`/`values`/`fromList`, the prefix queries, `fold`/`mapValues`/`filter`,
 left-biased `union`, and `root`/`rootWith` determinism.
 
@@ -145,7 +145,7 @@ under MLton and Poly/ML):
 === sml-trie demo ===
 
 size            = 5
-root digest     = E60176F0
+root digest     = 736719DE
 
 -- lookup --
   lookup apple = fruit

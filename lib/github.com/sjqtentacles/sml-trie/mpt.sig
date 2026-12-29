@@ -9,8 +9,8 @@ sig
   val insert : t -> string -> string -> t
   val lookup : t -> string -> string option
   val delete : t -> string -> t
-  (* 32-bit checksum of the serialized trie, as 8 uppercase hex digits. Equal
-     bindings give equal roots, but the hash (h = 31 h + byte) is trivial to
+  (* 32-bit checksum of the serialized trie, in uppercase hex without leading
+     zeros. Equal bindings give equal roots, but the hash (h = 31 h + byte) is trivial to
      collide: it does not make a trie tamper-evident. *)
   val root   : t -> string
   (* Like `root` but with a caller-supplied hash function over the serialized
