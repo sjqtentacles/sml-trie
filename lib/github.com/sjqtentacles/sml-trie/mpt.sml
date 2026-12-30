@@ -21,10 +21,19 @@ struct
       Word32.toString h
     end
 
+  (* Injective: a value holding a square bracket, which could be read as child
+     nodes, is preceded by its length. Any other value ends at the next bracket:
+     "](" means a child on edge "]" follows, "[(" one on edge "[", another "["
+     one whose edge byte is two places back, and a plain "]" that none does. *)
+  fun valueString v =
+    if CharVector.exists (fn c => c = #"[" orelse c = #"]") v
+    then "V" ^ Int.toString (String.size v) ^ ":" ^ v
+    else "V:" ^ v
+
   fun serialize Empty = "E"
     | serialize (Node {value, children}) =
         let
-          val vStr = case value of NONE => "N" | SOME v => "V:" ^ v
+          val vStr = case value of NONE => "N" | SOME v => valueString v
           val cStr = String.concat
             (List.map (fn (c, t) => String.str c ^ "(" ^ serialize t ^ ")") children)
         in
@@ -128,7 +137,10 @@ struct
                 end
           end
     in
-      del trie0 0
+      (* Children are pruned by their parent; the root has none. *)
+      case del trie0 0 of
+        Node {value = NONE, children = []} => Empty
+      | t => t
     end
 
   fun toList trie0 =

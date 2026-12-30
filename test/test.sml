@@ -130,6 +130,54 @@ struct
                  <> MPT.rootWith (fn s => s) (MPT.insert t1 "c" "3"))
       end;
 
+      Harness.section "MPT serialized form";
+      let
+        fun dump kvs = MPT.rootWith (fn s => s) (MPT.fromList kvs)
+      in
+        Harness.checkString "dump of an empty trie" ("E", dump []);
+        Harness.checkString "dump of plain values"
+          ("[V:Xa([V:])]", dump [("","X"),("a","")]);
+        Harness.checkString "dump carries the length of a value with a bracket"
+          ("[Na([V2:x]])b([V1:[])]", dump [("a","x]"),("b","[")]);
+        Harness.checkString "parentheses need no length"
+          ("[V:f(x)]", dump [("","f(x)")]);
+        Harness.checkBool "value that looks like a sibling node"
+          (false, dump [("a","1])b([V:2")] = dump [("a","1"),("b","2")]);
+        Harness.checkBool "value that closes its parent"
+          (false, dump [("a","1"),("b","2])")] = dump [("a","1])"),("ab","2")]);
+        Harness.checkBool "value that looks like a child node"
+          (false, dump [("","Xa([V:1])")] = dump [("","X"),("a","1")]);
+        Harness.checkBool "value that looks like a length-prefixed child node"
+          (false, dump [("","Xa([V1:1])")] = dump [("","X"),("a","1")]);
+        Harness.checkBool "value that looks like a length"
+          (false, dump [("","1:[")] = dump [("","[")])
+      end;
+
+      Harness.section "MPT delete back to empty";
+      let
+        val e = MPT.root t0
+        fun insDel k = MPT.root (MPT.delete (MPT.insert t0 k "1") k)
+        val ab = MPT.fromList [("a","1"),("abc","2")]
+      in
+        Harness.checkString "insert then delete \"a\"" (e, insDel "a");
+        Harness.checkString "insert then delete \"abc\"" (e, insDel "abc");
+        Harness.checkString "insert then delete the empty key" (e, insDel "");
+        Harness.checkString "delete from an empty trie" (e, MPT.root (MPT.delete t0 "a"));
+        Harness.checkString "delete both keys, short first"
+          (e, MPT.root (MPT.delete (MPT.delete ab "a") "abc"));
+        Harness.checkString "deleting one key leaves the other's root"
+          (MPT.root (MPT.fromList [("a","1")]), MPT.root (MPT.delete ab "abc"));
+        Harness.checkString "deleting the empty key keeps the rest"
+          (MPT.root ab, MPT.root (MPT.delete (MPT.insert ab "" "v") ""))
+      end;
+
+      Harness.section "MPT stored digests stay valid";
+      (* 31 * 5381 + ord "E" = 0x28BE0 *)
+      Harness.checkString "root of the empty trie" ("28BE0", MPT.root t0);
+      (* Computed with the first release. *)
+      Harness.checkString "root of plain bindings" ("63B03E10",
+        MPT.root (MPT.fromList [("","v"),("a","f(x)"),("abc","2"),("b[","")]));
+
       Harness.section "properties (sml-check)";
       let
         (* small alphabet + short lengths so keys/prefixes actually overlap,
